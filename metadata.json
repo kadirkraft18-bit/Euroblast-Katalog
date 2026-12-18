@@ -1,0 +1,6 @@
+{
+  "name": "Euroblast 2026 E-Katalog",
+  "description": "Euroblast Makine Sanayi Ticaret A.Ş. 2026 dijital ürün e-kataloğu: sayfa çevirme deneyimi, teknik özellikler ve anlık ürün filtreleme.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
