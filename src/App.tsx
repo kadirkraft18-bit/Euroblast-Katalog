@@ -12,40 +12,85 @@ import {
 import { BookPageView } from './components/BookPageView';
 import { ProductDetailModal } from './components/ProductDetailModal';
 import {
-  CATALOG_CATEGORIES,
   CATALOG_PRODUCTS,
   type CatalogProduct,
   type CategoryId,
 } from './data/catalogData';
+import {
+  getLocalizedCategories,
+  getLocalizedProducts,
+  UI_STRINGS,
+  type Language,
+} from './data/catalogTranslations';
 import {
   buildBookPages,
   buildDesktopSpreads,
   filterCatalogProducts,
 } from './utils/bookPages';
 
+const STORAGE_LANG_KEY = 'euroblast-catalog-lang';
+
+function readInitialLanguage(): Language {
+  try {
+    const saved = window.localStorage.getItem(STORAGE_LANG_KEY);
+    if (saved === 'en' || saved === 'tr') return saved;
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  return 'tr';
+}
+
 export default function App() {
+  const [language, setLanguage] = useState<Language>(readInitialLanguage);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
   const [desktopSpreadIndex, setDesktopSpreadIndex] = useState(0);
   const [mobilePageIndex, setMobilePageIndex] = useState(0);
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | null>(null);
   const [flipKey, setFlipKey] = useState(0);
-  const [activeProduct, setActiveProduct] = useState<CatalogProduct | null>(null);
+  const [activeProductId, setActiveProductId] = useState<string | null>(null);
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false);
 
   // Touch swipe state for mobile page turning
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
+  const t = UI_STRINGS[language];
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = t.htmlTitle;
+    try {
+      window.localStorage.setItem(STORAGE_LANG_KEY, language);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [language, t.htmlTitle]);
+
+  const categories = useMemo(() => getLocalizedCategories(language), [language]);
+  const allLocalizedProducts = useMemo(() => getLocalizedProducts(language), [language]);
+
+  const activeProduct = useMemo(
+    () =>
+      activeProductId
+        ? allLocalizedProducts.find((p) => p.id === activeProductId) ?? null
+        : null,
+    [activeProductId, allLocalizedProducts]
+  );
+
+  const handleSelectProduct = useCallback((product: CatalogProduct) => {
+    setActiveProductId(product.id);
+  }, []);
+
   const isFiltered = searchQuery.trim().length > 0 || selectedCategory !== 'all';
 
   const filteredProducts = useMemo(
-    () => filterCatalogProducts(searchQuery, selectedCategory),
-    [searchQuery, selectedCategory]
+    () => filterCatalogProducts(searchQuery, selectedCategory, language),
+    [searchQuery, selectedCategory, language]
   );
 
   const { pages, categoryStartPages } = useMemo(
-    () => buildBookPages(filteredProducts, isFiltered),
-    [filteredProducts, isFiltered]
+    () => buildBookPages(filteredProducts, isFiltered, language),
+    [filteredProducts, isFiltered, language]
   );
 
   const desktopSpreads = useMemo(
@@ -145,15 +190,15 @@ export default function App() {
   }, [activeProduct, tocDrawerOpen, goDesktopNext, goDesktopPrev, goMobileNext, goMobilePrev]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    touchStartRef.current = { x: t.clientX, y: t.clientY };
+    const tTouch = e.touches[0];
+    touchStartRef.current = { x: tTouch.clientX, y: tTouch.clientY };
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (!touchStartRef.current) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - touchStartRef.current.x;
-    const dy = t.clientY - touchStartRef.current.y;
+    const tTouch = e.changedTouches[0];
+    const dx = tTouch.clientX - touchStartRef.current.x;
+    const dy = tTouch.clientY - touchStartRef.current.y;
     touchStartRef.current = null;
 
     // Trigger page flip only on deliberate horizontal swipe
@@ -178,11 +223,11 @@ export default function App() {
     if (!currentSpread) return '';
     const l = currentSpread.left?.pageNumber;
     const r = currentSpread.right?.pageNumber;
-    if (l && r) return `Sayfa ${l}–${r} / ${pages.length}`;
-    if (r) return `Sayfa ${r} / ${pages.length}`;
-    if (l) return `Sayfa ${l} / ${pages.length}`;
+    if (l && r) return `${t.pagePrefix} ${l}–${r} / ${pages.length}`;
+    if (r) return `${t.pagePrefix} ${r} / ${pages.length}`;
+    if (l) return `${t.pagePrefix} ${l} / ${pages.length}`;
     return '';
-  }, [currentSpread, pages.length]);
+  }, [currentSpread, pages.length, t.pagePrefix]);
 
   const desktopProgress =
     desktopSpreads.length > 1 ? (safeSpreadIndex / (desktopSpreads.length - 1)) * 100 : 100;
@@ -192,7 +237,7 @@ export default function App() {
     <div className="h-[100dvh] w-full flex flex-col bg-[#E8ECF1] text-[#0F172A] overflow-hidden">
       {/* 1. Compact Corporate Top Bar */}
       <header className="shrink-0 bg-white border-b border-[#DDE3EA] z-30">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-2.5 sm:gap-6">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-2 sm:gap-5">
           {/* Brand Wordmark */}
           <button
             type="button"
@@ -201,19 +246,19 @@ export default function App() {
               jumpToPageIndex(0);
             }}
             className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F08535] rounded-md px-1"
-            title="Kataloğun başına dön"
+            title={t.backToStartTitle}
           >
             <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight leading-none">
               <span className="text-[#1D4F6E]">EURO</span>
               <span className="text-[#F08535]">BLAST</span>
             </span>
             <span className="hidden lg:inline text-xs font-medium text-[#64748B] border-l border-[#DDE3EA] pl-2.5">
-              2026 E-Katalog
+              {t.brandBadge}
             </span>
           </button>
 
           {/* Search Bar */}
-          <div className="flex-1 max-w-xl relative">
+          <div className="flex-1 max-w-xl relative min-w-0">
             <Search
               aria-hidden="true"
               className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -222,31 +267,63 @@ export default function App() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Ürün, kod veya teknik özellik ara..."
-              aria-label="Katalog içinde ürün ara"
-              className="w-full h-9 sm:h-10 pl-9 pr-16 rounded-lg bg-[#F4F6F9] border border-[#DDE3EA] focus:bg-white focus:border-[#F08535] focus:outline-none text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] transition-colors"
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchAria}
+              className="w-full h-9 sm:h-10 pl-9 pr-9 rounded-lg bg-[#F4F6F9] border border-[#DDE3EA] focus:bg-white focus:border-[#F08535] focus:outline-none text-xs sm:text-sm text-[#0F172A] placeholder:text-[#64748B] transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                aria-label="Aramayı temizle"
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E8F0]/60 cursor-pointer"
+                aria-label={t.clearSearchAria}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-md flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E8F0]/60 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          {/* Right Actions: İçindekiler & PDF */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Actions: TR/EN Language Switch, Contents & PDF */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div
+              role="group"
+              aria-label={t.langSwitchAria}
+              className="inline-flex items-center p-0.5 rounded-lg bg-[#F1F5F9] border border-[#DDE3EA] h-9 sm:h-10 shrink-0"
+            >
+              <button
+                type="button"
+                onClick={() => setLanguage('tr')}
+                aria-pressed={language === 'tr'}
+                className={`px-2 sm:px-2.5 h-full rounded-md text-[11px] font-bold tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  language === 'tr'
+                    ? 'bg-[#1D4F6E] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#1D4F6E]'
+                }`}
+              >
+                TR
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('en')}
+                aria-pressed={language === 'en'}
+                className={`px-2 sm:px-2.5 h-full rounded-md text-[11px] font-bold tracking-wide transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  language === 'en'
+                    ? 'bg-[#1D4F6E] text-white shadow-xs'
+                    : 'text-[#475569] hover:text-[#1D4F6E]'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => setTocDrawerOpen(true)}
+              aria-label={t.contents}
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 h-9 sm:h-10 rounded-lg border border-[#DDE3EA] bg-white hover:bg-[#F8FAFC] text-[#1D4F6E] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <List className="w-4 h-4 text-[#F08535]" />
-              <span className="hidden sm:inline">İçindekiler</span>
+              <span className="hidden sm:inline">{t.contents}</span>
             </button>
 
             <a
@@ -254,10 +331,10 @@ export default function App() {
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 h-9 sm:h-10 rounded-lg bg-[#1D4F6E] hover:bg-[#143A52] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-              title="Orijinal 90 Sayfalık PDF Kataloğu Aç"
+              title={t.pdfCatalogTitle}
             >
               <FileDown className="w-4 h-4 text-[#F08535]" />
-              <span className="hidden sm:inline">PDF Katalog</span>
+              <span className="hidden sm:inline">{t.pdfCatalog}</span>
             </a>
           </div>
         </div>
@@ -268,9 +345,9 @@ export default function App() {
             <div
               className="flex items-center gap-1 overflow-x-auto no-scrollbar"
               role="tablist"
-              aria-label="Ürün kategorileri"
+              aria-label={t.categoriesAria}
             >
-              {CATALOG_CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const active = selectedCategory === cat.id;
                 return (
                   <button
@@ -295,7 +372,7 @@ export default function App() {
             {isFiltered && (
               <div className="hidden md:flex items-center gap-2 text-xs text-[#475569] shrink-0">
                 <span className="font-mono tabular-nums font-semibold text-[#1D4F6E]">
-                  {filteredProducts.length} ürün
+                  {filteredProducts.length} {t.productUnit}
                 </span>
                 <span aria-hidden="true">·</span>
                 <button
@@ -304,7 +381,7 @@ export default function App() {
                   className="inline-flex items-center gap-1 text-[#F08535] hover:text-[#D96E1F] font-semibold cursor-pointer whitespace-nowrap"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>Tüm Kataloğa Dön</span>
+                  <span>{t.backToFullCatalog}</span>
                 </button>
               </div>
             )}
@@ -321,19 +398,16 @@ export default function App() {
               <Search className="w-6 h-6" />
             </div>
             <h2 className="mt-4 font-display text-lg font-bold text-[#0F172A]">
-              Eşleşen ürün bulunamadı
+              {t.noResultsTitle}
             </h2>
-            <p className="mt-1.5 text-sm text-[#475569]">
-              “{searchQuery}” araması için ürün veya teknik özellik kaydı bulunamadı. Farklı bir
-              terim deneyebilir veya tüm kataloğa dönebilirsiniz.
-            </p>
+            <p className="mt-1.5 text-sm text-[#475569]">{t.noResultsBody(searchQuery)}</p>
             <button
               type="button"
               onClick={clearFilters}
               className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] rounded-lg bg-[#F08535] hover:bg-[#D96E1F] text-white text-sm font-semibold transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Tüm Kataloğu Göster</span>
+              <span>{t.showFullCatalog}</span>
             </button>
           </div>
         ) : (
@@ -343,7 +417,7 @@ export default function App() {
               <div className="md:hidden w-full max-w-md mb-1.5 px-2 flex items-center justify-between text-xs text-[#475569] shrink-0">
                 <span className="font-mono tabular-nums">
                   <strong className="text-[#1D4F6E]">{filteredProducts.length}</strong> /{' '}
-                  {CATALOG_PRODUCTS.length} ürün
+                  {CATALOG_PRODUCTS.length} {t.productUnit}
                 </span>
                 <button
                   type="button"
@@ -351,7 +425,7 @@ export default function App() {
                   className="inline-flex items-center gap-1 text-[#F08535] font-semibold"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>Kataloğa Dön</span>
+                  <span>{t.backToCatalogShort}</span>
                 </button>
               </div>
             )}
@@ -363,7 +437,7 @@ export default function App() {
                 type="button"
                 onClick={goDesktopPrev}
                 disabled={safeSpreadIndex === 0}
-                aria-label="Önceki sayfa"
+                aria-label={t.prevPageAria}
                 className="w-11 h-11 rounded-full bg-white border border-[#DDE3EA] shadow-sm flex items-center justify-center text-[#1D4F6E] hover:bg-[#1D4F6E] hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-all shrink-0 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -391,7 +465,8 @@ export default function App() {
                     <BookPageView
                       page={currentSpread.right}
                       side="single"
-                      onSelectProduct={setActiveProduct}
+                      lang={language}
+                      onSelectProduct={handleSelectProduct}
                       onJumpToPageIndex={jumpToPageIndex}
                       onNextPage={goDesktopNext}
                     />
@@ -402,7 +477,8 @@ export default function App() {
                     <BookPageView
                       page={currentSpread.left}
                       side="single"
-                      onSelectProduct={setActiveProduct}
+                      lang={language}
+                      onSelectProduct={handleSelectProduct}
                       onJumpToPageIndex={jumpToPageIndex}
                       onNextPage={goDesktopNext}
                     />
@@ -416,7 +492,8 @@ export default function App() {
                         <BookPageView
                           page={currentSpread.left}
                           side="left"
-                          onSelectProduct={setActiveProduct}
+                          lang={language}
+                          onSelectProduct={handleSelectProduct}
                           onJumpToPageIndex={jumpToPageIndex}
                           onNextPage={goDesktopNext}
                         />
@@ -437,22 +514,21 @@ export default function App() {
                         <BookPageView
                           page={currentSpread.right}
                           side="right"
-                          onSelectProduct={setActiveProduct}
+                          lang={language}
+                          onSelectProduct={handleSelectProduct}
                           onJumpToPageIndex={jumpToPageIndex}
                           onNextPage={goDesktopNext}
                         />
                       ) : (
                         <div className="h-full w-full bg-[#FAFBFD] flex flex-col items-center justify-center p-8 text-center">
                           <BookOpen className="w-8 h-8 text-[#1D4F6E]/30 mb-2" />
-                          <p className="text-sm font-medium text-[#64748B]">
-                            Filtrelenmiş görünüm sonu
-                          </p>
+                          <p className="text-sm font-medium text-[#64748B]">{t.filteredEnd}</p>
                           <button
                             type="button"
                             onClick={clearFilters}
                             className="mt-3 text-xs font-semibold text-[#F08535] hover:underline cursor-pointer"
                           >
-                            Tüm Kataloğu Görüntüle
+                            {t.viewFullCatalog}
                           </button>
                         </div>
                       )}
@@ -480,7 +556,7 @@ export default function App() {
                 type="button"
                 onClick={goDesktopNext}
                 disabled={safeSpreadIndex >= desktopSpreads.length - 1}
-                aria-label="Sonraki sayfa"
+                aria-label={t.nextPageAria}
                 className="w-11 h-11 rounded-full bg-white border border-[#DDE3EA] shadow-sm flex items-center justify-center text-[#1D4F6E] hover:bg-[#1D4F6E] hover:text-white disabled:opacity-30 disabled:pointer-events-none transition-all shrink-0 cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
@@ -507,7 +583,8 @@ export default function App() {
                   <BookPageView
                     page={currentMobilePage}
                     side="single"
-                    onSelectProduct={setActiveProduct}
+                    lang={language}
+                    onSelectProduct={handleSelectProduct}
                     onJumpToPageIndex={jumpToPageIndex}
                     onNextPage={goMobileNext}
                   />
@@ -530,7 +607,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4F6E] hover:text-[#F08535] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer whitespace-nowrap"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Önceki Yaprak</span>
+              <span>{t.prevLeaf}</span>
             </button>
 
             <div className="flex-1 max-w-lg flex items-center gap-3">
@@ -547,7 +624,7 @@ export default function App() {
                   triggerFlip(nextIdx >= safeSpreadIndex ? 'next' : 'prev');
                   setDesktopSpreadIndex(nextIdx);
                 }}
-                aria-label="Katalog sayfaları arasında gezin"
+                aria-label={t.scrubberAria}
                 className="w-full h-1.5 rounded-full accent-[#F08535] bg-[#E2E8F0] cursor-pointer"
                 style={{
                   background: `linear-gradient(to right, #F08535 ${desktopProgress}%, #E2E8F0 ${desktopProgress}%)`,
@@ -561,7 +638,7 @@ export default function App() {
               disabled={safeSpreadIndex >= desktopSpreads.length - 1}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4F6E] hover:text-[#F08535] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>Sonraki Yaprak</span>
+              <span>{t.nextLeaf}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -572,11 +649,11 @@ export default function App() {
               type="button"
               onClick={goMobilePrev}
               disabled={safeMobileIndex === 0}
-              aria-label="Önceki sayfa"
+              aria-label={t.prevPageAria}
               className="min-w-[44px] min-h-[44px] px-3 rounded-lg flex items-center justify-center gap-1 text-xs font-semibold text-[#1D4F6E] active:bg-[#F1F5F9] disabled:opacity-30 disabled:pointer-events-none"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Önceki</span>
+              <span>{t.prevShort}</span>
             </button>
 
             <button
@@ -599,10 +676,10 @@ export default function App() {
               type="button"
               onClick={goMobileNext}
               disabled={safeMobileIndex >= pages.length - 1}
-              aria-label="Sonraki sayfa"
+              aria-label={t.nextPageAria}
               className="min-w-[44px] min-h-[44px] px-3 rounded-lg flex items-center justify-center gap-1 text-xs font-semibold text-[#1D4F6E] active:bg-[#F1F5F9] disabled:opacity-30 disabled:pointer-events-none"
             >
-              <span>Sonraki</span>
+              <span>{t.nextShort}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -616,7 +693,7 @@ export default function App() {
           onClick={() => setTocDrawerOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Katalog İçindekiler"
+          aria-label={t.tocDrawerAria}
         >
           <div
             className="w-full max-w-sm h-full bg-white shadow-2xl border-l border-[#DDE3EA] flex flex-col"
@@ -624,13 +701,13 @@ export default function App() {
           >
             <div className="px-5 py-4 bg-[#1D4F6E] text-white flex items-center justify-between">
               <div>
-                <div className="font-display font-bold text-base">İçindekiler</div>
-                <div className="text-[11px] text-white/75">Bölüme atlamak için seçim yapın</div>
+                <div className="font-display font-bold text-base">{t.contents}</div>
+                <div className="text-[11px] text-white/75">{t.tocDrawerSub}</div>
               </div>
               <button
                 type="button"
                 onClick={() => setTocDrawerOpen(false)}
-                aria-label="İçindekiler menüsünü kapat"
+                aria-label={t.closeTocAria}
                 className="w-10 h-10 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -644,50 +721,60 @@ export default function App() {
                   onClick={() => jumpToPageIndex(0)}
                   className="w-full py-3 px-2 flex items-center justify-between text-left hover:bg-[#FEF4EC] rounded-lg transition-colors cursor-pointer"
                 >
-                  <span className="text-sm font-semibold text-[#1D4F6E]">Kapak & Hakkımızda</span>
-                  <span className="font-mono text-xs tabular-nums text-[#64748B]">s.1–2</span>
+                  <span className="text-sm font-semibold text-[#1D4F6E]">{t.coverAndAbout}</span>
+                  <span className="font-mono text-xs tabular-nums text-[#64748B]">
+                    {t.pageAbbr}1–2
+                  </span>
                 </button>
               )}
 
-              {CATALOG_CATEGORIES.filter((c) => c.id !== 'all').map((cat, idx) => {
-                const startPageIdx = categoryStartPages[cat.id as Exclude<CategoryId, 'all'>];
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => {
-                      if (!isFiltered && typeof startPageIdx === 'number') {
-                        jumpToPageIndex(startPageIdx);
-                      } else {
-                        handleCategorySelect(cat.id);
-                      }
-                    }}
-                    className="w-full py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-[#FEF4EC] rounded-lg transition-colors cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#0F172A] truncate">
-                        <span className="font-mono text-xs text-[#F08535] mr-2">
-                          {String(idx + 1).padStart(2, '0')}.
-                        </span>
-                        {cat.label}
+              {categories
+                .filter((c) => c.id !== 'all')
+                .map((cat, idx) => {
+                  const startPageIdx = categoryStartPages[cat.id as Exclude<CategoryId, 'all'>];
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        if (!isFiltered && typeof startPageIdx === 'number') {
+                          jumpToPageIndex(startPageIdx);
+                        } else {
+                          handleCategorySelect(cat.id);
+                        }
+                      }}
+                      className="w-full py-3 px-2 flex items-center justify-between gap-3 text-left hover:bg-[#FEF4EC] rounded-lg transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[#0F172A] truncate">
+                          <span className="font-mono text-xs text-[#F08535] mr-2">
+                            {String(idx + 1).padStart(2, '0')}.
+                          </span>
+                          {cat.label}
+                        </div>
+                        <div className="text-xs text-[#64748B] truncate mt-0.5">
+                          {cat.description}
+                        </div>
                       </div>
-                      <div className="text-xs text-[#64748B] truncate mt-0.5">{cat.description}</div>
-                    </div>
-                    <span className="font-mono text-xs tabular-nums text-[#1D4F6E] shrink-0">
-                      {!isFiltered && typeof startPageIdx === 'number'
-                        ? `s.${startPageIdx + 1}`
-                        : cat.pdfRange}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span className="font-mono text-xs tabular-nums text-[#1D4F6E] shrink-0">
+                        {!isFiltered && typeof startPageIdx === 'number'
+                          ? `${t.pageAbbr}${startPageIdx + 1}`
+                          : cat.pdfRange}
+                      </span>
+                    </button>
+                  );
+                })}
             </div>
           </div>
         </div>
       )}
 
       {/* 6. Product Full Technical Specification Modal */}
-      <ProductDetailModal product={activeProduct} onClose={() => setActiveProduct(null)} />
+      <ProductDetailModal
+        product={activeProduct}
+        lang={language}
+        onClose={() => setActiveProductId(null)}
+      />
     </div>
   );
 }

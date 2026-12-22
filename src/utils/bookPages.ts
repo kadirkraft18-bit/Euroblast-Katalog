@@ -1,9 +1,10 @@
+import { type CatalogProduct, type CategoryId } from '../data/catalogData';
 import {
-  CATALOG_CATEGORIES,
-  CATALOG_PRODUCTS,
-  type CatalogProduct,
-  type CategoryId,
-} from '../data/catalogData';
+  getLocalizedCategories,
+  getLocalizedProducts,
+  UI_STRINGS,
+  type Language,
+} from '../data/catalogTranslations';
 
 export type BookPage =
   | {
@@ -60,10 +61,12 @@ export function normalizeTr(value: string): string {
 
 export function filterCatalogProducts(
   query: string,
-  categoryId: CategoryId
+  categoryId: CategoryId,
+  lang: Language = 'tr'
 ): CatalogProduct[] {
   const q = normalizeTr(query);
-  return CATALOG_PRODUCTS.filter((product) => {
+  const products = getLocalizedProducts(lang);
+  return products.filter((product) => {
     if (categoryId !== 'all' && product.categoryId !== categoryId) {
       return false;
     }
@@ -90,24 +93,27 @@ export function filterCatalogProducts(
  */
 export function buildBookPages(
   filteredProducts: CatalogProduct[],
-  isFiltered: boolean
+  isFiltered: boolean,
+  lang: Language = 'tr'
 ): {
   pages: BookPage[];
   categoryStartPages: Record<Exclude<CategoryId, 'all'>, number>;
 } {
   const categoryStartPages = {} as Record<Exclude<CategoryId, 'all'>, number>;
+  const categories = getLocalizedCategories(lang);
+  const strings = UI_STRINGS[lang];
 
   if (isFiltered) {
     const pages: BookPage[] = [];
     const perPage = 2;
     for (let i = 0; i < filteredProducts.length; i += perPage) {
       const slice = filteredProducts.slice(i, i + perPage);
-      const firstCat = CATALOG_CATEGORIES.find((c) => c.id === slice[0].categoryId);
+      const firstCat = categories.find((c) => c.id === slice[0].categoryId);
       pages.push({
         id: `filtered-page-${pages.length + 1}`,
         type: 'products',
         pageNumber: pages.length + 1,
-        sectionTitle: firstCat?.label ?? 'Arama Sonuçları',
+        sectionTitle: firstCat?.label ?? strings.searchResultsTitle,
         sectionCode: firstCat?.pdfRange ?? '',
         isSectionStart: i === 0,
         products: slice,
@@ -132,7 +138,7 @@ export function buildBookPages(
   });
 
   // Group products in natural catalog category order, 2 products per page
-  const productCategories = CATALOG_CATEGORIES.filter((c) => c.id !== 'all');
+  const productCategories = categories.filter((c) => c.id !== 'all');
   for (const cat of productCategories) {
     const catProducts = filteredProducts.filter((p) => p.categoryId === cat.id);
     if (catProducts.length === 0) continue;

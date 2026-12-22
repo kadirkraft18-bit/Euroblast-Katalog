@@ -2,14 +2,23 @@ import { useState } from 'react';
 import { ArrowUpRight, Wrench } from 'lucide-react';
 import type { CatalogProduct } from '../data/catalogData';
 
+import { UI_STRINGS, type Language } from '../data/catalogTranslations';
+
 interface ProductCardProps {
   product: CatalogProduct;
   onSelect: (product: CatalogProduct) => void;
   compact?: boolean;
+  lang?: Language;
 }
 
-export function ProductCard({ product, onSelect, compact = false }: ProductCardProps) {
+export function ProductCard({
+  product,
+  onSelect,
+  compact = false,
+  lang = 'tr',
+}: ProductCardProps) {
   const [imgError, setImgError] = useState(false);
+  const t = UI_STRINGS[lang];
 
   return (
     <button
@@ -55,7 +64,7 @@ export function ProductCard({ product, onSelect, compact = false }: ProductCardP
             <span aria-hidden="true">·</span>
             <span className="font-mono tabular-nums truncate">{product.code}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums shrink-0">s.{product.pdfPage}</span>
+            <span className="font-mono tabular-nums shrink-0">{t.pageAbbr}{product.pdfPage}</span>
           </div>
 
           <h3 className="mt-0.5 text-[14px] sm:text-[15px] font-bold text-[#0F172A] leading-snug line-clamp-1 group-hover:text-[#1D4F6E] transition-colors">
