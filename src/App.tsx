@@ -390,7 +390,7 @@ export default function App() {
       </header>
 
       {/* 3. Main Flipbook Stage */}
-      <main className="flex-1 min-h-0 relative flex flex-col items-center justify-center px-2 py-2 sm:px-6 sm:py-4 overflow-hidden">
+      <main className="flex-1 min-h-0 relative flex flex-col items-center justify-center px-2 py-2 sm:px-4 lg:px-6 sm:py-4 overflow-hidden">
         {pages.length === 0 ? (
           /* Empty Filter / Search State */
           <div className="max-w-md w-full bg-white border border-[#DDE3EA] rounded-2xl p-6 sm:p-8 text-center shadow-sm">
@@ -431,7 +431,7 @@ export default function App() {
             )}
 
             {/* DESKTOP 2-PAGE SPREAD FLIPBOOK (md and up) */}
-            <div className="hidden md:flex items-center justify-center w-full h-full max-w-[1260px] min-h-0 gap-3 lg:gap-5 book-perspective">
+            <div className="hidden md:flex items-center justify-center w-full h-full max-w-[1440px] min-h-0 gap-3 lg:gap-4 book-perspective">
               {/* Left Flip Arrow */}
               <button
                 type="button"
@@ -446,7 +446,7 @@ export default function App() {
               {/* Book Spread Container */}
               <div
                 key={`spread-${flipKey}`}
-                className={`relative h-full max-h-[760px] flex-1 min-w-0 flex items-center justify-center ${
+                className={`relative h-full max-h-[820px] flex-1 min-w-0 flex items-center justify-center ${
                   flipDirection === 'next'
                     ? 'animate-flip-next'
                     : flipDirection === 'prev'
@@ -456,7 +456,7 @@ export default function App() {
               >
                 {currentSpread && currentSpread.left === null && currentSpread.right !== null ? (
                   /* Single Front Cover Centered Presentation */
-                  <div className="relative h-full aspect-[0.72/1] max-w-[540px] rounded-r-2xl rounded-l-md overflow-hidden shadow-[0_20px_50px_-15px_rgba(15,23,42,0.3)] border border-[#1D4F6E]/20">
+                  <div className="relative h-full aspect-[0.78/1] max-w-[620px] rounded-r-2xl rounded-l-md overflow-hidden shadow-[0_20px_50px_-15px_rgba(15,23,42,0.3)] border border-[#1D4F6E]/20">
                     {/* Realistic Left Binding Spine */}
                     <div
                       aria-hidden="true"
@@ -473,7 +473,7 @@ export default function App() {
                   </div>
                 ) : currentSpread && currentSpread.left !== null && currentSpread.right === null ? (
                   /* Single Back Cover Centered Presentation */
-                  <div className="relative h-full aspect-[0.72/1] max-w-[540px] rounded-l-2xl rounded-r-md overflow-hidden shadow-[0_20px_50px_-15px_rgba(15,23,42,0.3)] border border-[#1D4F6E]/20">
+                  <div className="relative h-full aspect-[0.78/1] max-w-[620px] rounded-l-2xl rounded-r-md overflow-hidden shadow-[0_20px_50px_-15px_rgba(15,23,42,0.3)] border border-[#1D4F6E]/20">
                     <BookPageView
                       page={currentSpread.left}
                       side="single"
@@ -485,7 +485,7 @@ export default function App() {
                   </div>
                 ) : (
                   /* Open Two-Page Book Spread */
-                  <div className="relative w-full h-full max-w-[1100px] grid grid-cols-2 rounded-2xl overflow-hidden shadow-[0_22px_55px_-16px_rgba(15,23,42,0.26)] border border-[#CBD5E1] bg-white">
+                  <div className="relative w-full h-full max-w-[1300px] grid grid-cols-2 rounded-2xl overflow-hidden shadow-[0_22px_55px_-16px_rgba(15,23,42,0.26)] border border-[#CBD5E1] bg-white">
                     {/* Left Page */}
                     <div className="relative h-full min-h-0 border-r border-[#E2E8F0]">
                       {currentSpread?.left ? (
@@ -565,7 +565,7 @@ export default function App() {
 
             {/* MOBILE SINGLE-PAGE TOUCH FLIPBOOK (< md) */}
             <div
-              className="md:hidden w-full max-w-md flex-1 min-h-0 flex flex-col book-perspective"
+              className="md:hidden w-full max-w-lg flex-1 min-h-0 flex flex-col book-perspective"
               onTouchStart={handleTouchStart}
               onTouchEnd={handleTouchEnd}
             >
@@ -599,7 +599,7 @@ export default function App() {
       {pages.length > 0 && (
         <footer className="shrink-0 bg-white border-t border-[#DDE3EA] z-20">
           {/* Desktop Bottom Bar */}
-          <div className="hidden md:flex max-w-[1260px] mx-auto px-6 h-12 items-center justify-between gap-6">
+          <div className="hidden md:flex max-w-[1440px] mx-auto px-6 h-12 items-center justify-between gap-6">
             <button
               type="button"
               onClick={goDesktopPrev}
